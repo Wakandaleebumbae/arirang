@@ -1,0 +1,122 @@
+// 아리랑 단체 예약 시스템 데이터 모델
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Table {
+  id            Int      @id @default(autoincrement())
+  name          String
+  capacity      Int      @default(5)
+  bufferMinutes Int      @default(30)
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+
+  reservations  ReservationTable[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model MenuItem {
+  id          Int      @id @default(autoincrement())
+  name        String
+  price       Int
+  category    String?
+  isAvailable Boolean  @default(true)
+  sortOrder   Int      @default(0)
+
+  orders      ReservationMenuItem[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum DepositStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum ReservationStatus {
+  PENDING_DEPOSIT
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+model Reservation {
+  id             Int      @id @default(autoincrement())
+  businessDate   String   // 영업일 (YYYY-MM-DD), 18:00~익일 04:00을 하나의 영업일로 취급
+  startAt        DateTime
+  endAt          DateTime
+  partySize      Int
+
+  customerName   String
+  school         String
+  studentId      String
+  phone          String
+  bankAccount    String
+  depositorName  String
+  depositAmount  Int
+
+  depositStatus  DepositStatus      @default(PENDING)
+  status         ReservationStatus  @default(PENDING_DEPOSIT)
+  memo           String?
+
+  tables         ReservationTable[]
+  menuOrders     ReservationMenuItem[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([businessDate])
+  @@index([phone])
+}
+
+model ReservationTable {
+  reservationId Int
+  tableId       Int
+
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  table         Table       @relation(fields: [tableId], references: [id])
+
+  @@id([reservationId, tableId])
+  @@index([tableId])
+}
+
+model ReservationMenuItem {
+  id            Int    @id @default(autoincrement())
+  reservationId Int
+  menuItemId    Int
+  quantity      Int    @default(1)
+
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  menuItem      MenuItem    @relation(fields: [menuItemId], references: [id])
+}
+
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  role         String   @default("STAFF") // OWNER, STAFF
+
+  createdAt    DateTime @default(now())
+}
+
+model Settings {
+  id              Int    @id @default(autoincrement())
+  bankName        String @default("")
+  bankAccount     String @default("")
+  bankHolder      String @default("")
+  depositPerTable Int    @default(20000)
+  openHour        Int    @default(18) // 영업 시작 시각 (0-23)
+  closeHour       Int    @default(4)  // 영업 종료 시각 (익일, 0-23)
+}
